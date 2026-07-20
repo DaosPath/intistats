@@ -1,0 +1,22 @@
+[package]
+name = "intistats"
+version = "0.2.2"
+edition = "2024"
+description = "CLI de vitales del sistema: CPU, RAM, discos, sensores, GPU y procesos"
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/DaosPath/intistats"
+homepage = "https://github.com/DaosPath/intistats"
+authors = ["Hijos del Sol / DaosPath"]
+keywords = ["cli", "system", "monitor", "stats", "hardware"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+sysinfo = "0.35"
+comfy-table = "7"
+ratatui = "0.30.2"
+crossterm = "0.29.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.150"
+toml = "1.1.3"

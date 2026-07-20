@@ -1,0 +1,29 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock.bak
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Env / secrets
+.env
+.env.*
+*.pem
+*.key
+
+# OS / logs
+*.log
+*.tmp
+*.bak
+
+# Local snapshots / dumps
+snapshot.json
+*.json.bak
