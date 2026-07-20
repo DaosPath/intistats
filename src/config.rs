@@ -1,5 +1,6 @@
 //! Config de usuario + perfiles.
 
+use crate::i18n::Lang;
 use crate::logic::ThemeId;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -13,6 +14,8 @@ pub struct UserConfig {
     pub top: usize,
     #[serde(default = "default_theme")]
     pub theme: String,
+    #[serde(default = "default_lang")]
+    pub lang: String,
     #[serde(default)]
     pub profile: Option<String>,
     #[serde(default = "default_true")]
@@ -28,6 +31,9 @@ fn default_top() -> usize {
 fn default_theme() -> String {
     "inti".into()
 }
+fn default_lang() -> String {
+    "en".into()
+}
 fn default_true() -> bool {
     true
 }
@@ -38,6 +44,7 @@ impl Default for UserConfig {
             interval: default_interval(),
             top: default_top(),
             theme: default_theme(),
+            lang: default_lang(),
             profile: None,
             splash: true,
         }
@@ -92,6 +99,7 @@ pub struct ResolvedSettings {
     pub interval: f64,
     pub top: usize,
     pub theme: ThemeId,
+    pub lang: Lang,
     pub profile: Profile,
     pub splash: bool,
     pub dense: bool,
@@ -104,6 +112,7 @@ impl Default for ResolvedSettings {
             interval: 1.0,
             top: 24,
             theme: ThemeId::Inti,
+            lang: Lang::En,
             profile: Profile::Default,
             splash: true,
             dense: false,
@@ -138,10 +147,15 @@ pub fn resolve(
     cli_interval: Option<f64>,
     cli_top: Option<usize>,
     cli_theme: Option<&str>,
+    cli_lang: Option<&str>,
     cli_profile: Option<&str>,
     cli_splash: Option<bool>,
 ) -> ResolvedSettings {
     let file = load_user_config();
+    let lang = cli_lang
+        .map(Lang::parse)
+        .unwrap_or_else(|| Lang::parse(&file.lang));
+
     let mut r = ResolvedSettings {
         interval: cli_interval.unwrap_or(file.interval).max(0.1),
         top: cli_top.unwrap_or(file.top).max(1),
@@ -149,6 +163,7 @@ pub fn resolve(
             .and_then(ThemeId::from_str_cfg)
             .or_else(|| ThemeId::from_str_cfg(&file.theme))
             .unwrap_or(ThemeId::Inti),
+        lang,
         profile: cli_profile
             .and_then(Profile::parse)
             .or_else(|| file.profile.as_deref().and_then(Profile::parse))
@@ -167,6 +182,7 @@ pub fn example_toml() -> String {
 interval = 1.0
 top = 12
 theme = "inti"          # inti | matrix | ice | 8bit | neon | ember | high-contrast
+lang = "en"             # en | es
 # profile = "game"      # default | game | minimal
 splash = true
 "#
@@ -179,17 +195,19 @@ mod tests {
 
     #[test]
     fn defaults_without_file() {
-        let r = resolve(None, None, None, None, None);
+        let r = resolve(None, None, None, None, None, None);
         assert!((r.interval - 1.0).abs() < f64::EPSILON);
         assert_eq!(r.top, 24);
         assert_eq!(r.theme, ThemeId::Inti);
+        assert_eq!(r.lang, Lang::En);
     }
 
     #[test]
     fn cli_overrides() {
-        let r = resolve(Some(0.5), Some(20), Some("matrix"), Some("game"), Some(false));
+        let r = resolve(Some(0.5), Some(20), Some("matrix"), Some("es"), Some("game"), Some(false));
         assert!((r.interval - 0.5).abs() < f64::EPSILON);
         assert_eq!(r.theme, ThemeId::Matrix);
+        assert_eq!(r.lang, Lang::Es);
         assert_eq!(r.profile, Profile::Game);
         assert!(!r.splash);
         assert!(r.focus_gpu);

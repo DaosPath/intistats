@@ -74,6 +74,7 @@ pub struct AppState {
     pub disk_read_rate: f64,
     pub disk_write_rate: f64,
     pub theme: ThemeId,
+    pub lang: crate::i18n::Lang,
     pub sort: SortKey,
     pub filter: String,
     pub selected: usize,
@@ -89,7 +90,7 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(top_n: usize, theme: ThemeId, splash: bool, profile: &str) -> Self {
+    pub fn new(top_n: usize, theme: ThemeId, lang: crate::i18n::Lang, splash: bool, profile: &str) -> Self {
         Self {
             host: String::new(),
             os: String::new(),
@@ -126,6 +127,7 @@ impl AppState {
             disk_read_rate: 0.0,
             disk_write_rate: 0.0,
             theme,
+            lang,
             sort: SortKey::Cpu,
             filter: String::new(),
             selected: 0,
@@ -337,21 +339,36 @@ impl AppState {
         let view = crate::logic::prepare_proc_view(&self.procs, &self.filter, self.sort);
         let row = view
             .get(self.selected)
-            .ok_or_else(|| "sin proceso seleccionado".to_string())?;
+            .ok_or_else(|| match self.lang {
+                crate::i18n::Lang::En => "no process selected".to_string(),
+                crate::i18n::Lang::Es => "sin proceso seleccionado".to_string(),
+            })?;
         let pid_num: u32 = row
             .pid
             .parse()
-            .map_err(|_| format!("pid inválido {}", row.pid))?;
+            .map_err(|_| match self.lang {
+                crate::i18n::Lang::En => format!("invalid pid {}", row.pid),
+                crate::i18n::Lang::Es => format!("pid inválido {}", row.pid),
+            })?;
         let pid = Pid::from_u32(pid_num);
         match sys.process(pid) {
             Some(p) => {
                 if p.kill() {
-                    Ok(format!("kill enviado a {} ({})", row.name, row.pid))
+                    Ok(match self.lang {
+                        crate::i18n::Lang::En => format!("kill sent to {} ({})", row.name, row.pid),
+                        crate::i18n::Lang::Es => format!("kill enviado a {} ({})", row.name, row.pid),
+                    })
                 } else {
-                    Err(format!("no se pudo matar {} ({})", row.name, row.pid))
+                    Err(match self.lang {
+                        crate::i18n::Lang::En => format!("could not kill {} ({})", row.name, row.pid),
+                        crate::i18n::Lang::Es => format!("no se pudo matar {} ({})", row.name, row.pid),
+                    })
                 }
             }
-            None => Err(format!("proceso {} ya no existe", row.pid)),
+            None => Err(match self.lang {
+                crate::i18n::Lang::En => format!("process {} no longer exists", row.pid),
+                crate::i18n::Lang::Es => format!("proceso {} ya no existe", row.pid),
+            }),
         }
     }
 

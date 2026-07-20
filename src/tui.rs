@@ -28,6 +28,7 @@ pub struct LiveOptions {
     pub iterations: u64,
     pub top_n: usize,
     pub theme: ThemeId,
+    pub lang: crate::i18n::Lang,
     pub splash: bool,
     pub profile_name: String,
     pub probe_gpu: bool,
@@ -62,6 +63,7 @@ fn run_loop(terminal: &mut DefaultTerminal, opts: LiveOptions) -> io::Result<()>
     let mut state = AppState::new(
         opts.top_n,
         opts.theme,
+        opts.lang,
         opts.splash,
         &opts.profile_name,
     );
@@ -267,10 +269,10 @@ fn draw(
     draw_footer(f, root[4], s, pal, mode, status);
 
     if s.show_help {
-        draw_help_overlay(f, area, pal);
+        draw_help_overlay(f, area, s, pal);
     }
     if s.kill_confirm.is_some() {
-        draw_confirm(f, area, pal, status);
+        draw_confirm(f, area, s, pal, status);
     }
 }
 
@@ -893,6 +895,14 @@ fn draw_footer(
         InputMode::Filter => format!("FILTER: {}_", s.filter),
         InputMode::Normal => status.to_string(),
     };
+    let quit_label = match s.lang {
+        crate::i18n::Lang::En => "quit ",
+        crate::i18n::Lang::Es => "salir ",
+    };
+    let theme_label = match s.lang {
+        crate::i18n::Lang::En => format!("theme({}) ", s.theme.name()),
+        crate::i18n::Lang::Es => format!("tema({}) ", s.theme.name()),
+    };
     let text = Line::from(vec![
         Span::styled(
             " q ",
@@ -900,7 +910,7 @@ fn draw_footer(
                 .fg(pal.accent)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled("salir ", pal.label()),
+        Span::styled(quit_label, pal.label()),
         Span::styled("Space ", Style::default().fg(pal.yellow)),
         Span::styled("pause ", pal.label()),
         Span::styled("p/m/n ", Style::default().fg(pal.cyan)),
@@ -908,10 +918,7 @@ fn draw_footer(
         Span::styled("/ ", Style::default().fg(pal.cyan)),
         Span::styled("filter ", pal.label()),
         Span::styled("t ", Style::default().fg(pal.accent)),
-        Span::styled(
-            format!("tema({}) ", s.theme.name()),
-            pal.label(),
-        ),
+        Span::styled(theme_label, pal.label()),
         Span::styled("? ", Style::default().fg(pal.accent)),
         Span::styled("help ", pal.label()),
         Span::styled("k ", Style::default().fg(pal.red)),
@@ -924,38 +931,50 @@ fn draw_footer(
     );
 }
 
-fn draw_help_overlay(f: &mut Frame, area: Rect, pal: &Palette) {
+fn draw_help_overlay(f: &mut Frame, area: Rect, s: &AppState, pal: &Palette) {
     let popup = centered_rect(70, 70, area);
     f.render_widget(Clear, popup);
+    let title_text = match s.lang {
+        crate::i18n::Lang::En => "HELP",
+        crate::i18n::Lang::Es => "AYUDA",
+    };
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(pal.border_type())
         .border_style(pal.border_focus())
-        .title(Span::styled(pal.decorate_title("HELP"), pal.title()))
+        .title(Span::styled(pal.decorate_title(title_text), pal.title()))
         .style(Style::default().bg(pal.panel).fg(pal.text));
     let inner = block.inner(popup);
     f.render_widget(block, popup);
     f.render_widget(
-        Paragraph::new(help_text())
+        Paragraph::new(help_text(s.lang))
             .style(pal.value())
             .wrap(Wrap { trim: false }),
         inner,
     );
 }
 
-fn draw_confirm(f: &mut Frame, area: Rect, pal: &Palette, msg: &str) {
+fn draw_confirm(f: &mut Frame, area: Rect, s: &AppState, pal: &Palette, msg: &str) {
     let popup = centered_rect(50, 20, area);
     f.render_widget(Clear, popup);
+    let title_text = match s.lang {
+        crate::i18n::Lang::En => "CONFIRM KILL",
+        crate::i18n::Lang::Es => "CONFIRMAR MATAR",
+    };
+    let prompt_footer = match s.lang {
+        crate::i18n::Lang::En => "  y = yes   n/Esc = no",
+        crate::i18n::Lang::Es => "  y/s = sí   n/Esc = no",
+    };
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(pal.border_type())
         .border_style(pal.alert_border())
-        .title(Span::styled(pal.decorate_title("CONFIRM KILL"), pal.title()))
+        .title(Span::styled(pal.decorate_title(title_text), pal.title()))
         .style(Style::default().bg(pal.panel));
     let inner = block.inner(popup);
     f.render_widget(block, popup);
     f.render_widget(
-        Paragraph::new(format!("{msg}\n\n  y = sí   n/Esc = no"))
+        Paragraph::new(format!("{msg}\n\n{prompt_footer}"))
             .style(Style::default().fg(pal.red).add_modifier(Modifier::BOLD)),
         inner,
     );

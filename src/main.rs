@@ -1,6 +1,7 @@
 mod config;
 mod format;
 mod gpu;
+mod i18n;
 mod logic;
 mod report;
 mod sensors;
@@ -17,70 +18,74 @@ use std::time::Duration;
 use sysinfo::{Disks, Networks, System};
 use tui::LiveOptions;
 
-/// intistats — vitales del sistema (dashboard live a pantalla completa)
+/// intistats — live system vitals dashboard
 #[derive(Parser, Debug)]
 #[command(name = "intistats")]
-#[command(version, about, long_about = None)]
+#[command(version, about = "System vitals CLI dashboard: CPU, RAM, disks, sensors, GPU, and processes", long_about = None)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Commands>,
 
-    /// Límite de procesos (tabla / snapshot)
+    /// Process limit (table / snapshot)
     #[arg(short = 'n', long, global = true)]
-    top: Option<usize>, // default 24 vía config
+    top: Option<usize>, // default 24 via config
 
-    /// Intervalo de refresco del dashboard (segundos)
+    /// Refresh interval for live dashboard (seconds)
     #[arg(short = 'i', long, global = true)]
     interval: Option<f64>,
 
-    /// Frames del live y salir (0 = infinito)
+    /// Live frame limit before exiting (0 = infinite)
     #[arg(short = 'c', long = "iterations", global = true, default_value_t = 0)]
     iterations: u64,
 
-    /// Tema: inti | matrix | ice | 8bit | neon | ember | high-contrast
+    /// Theme: inti | matrix | ice | 8bit | neon | ember | high-contrast
     #[arg(long, global = true)]
     theme: Option<String>,
 
-    /// Perfil: default | game | minimal
+    /// Language: en | es
+    #[arg(short = 'l', long = "lang", global = true)]
+    lang: Option<String>,
+
+    /// Profile: default | game | minimal
     #[arg(long, global = true)]
     profile: Option<String>,
 
-    /// Sin splash de arranque
+    /// Disable startup splash screen
     #[arg(long, global = true, default_value_t = false)]
     no_splash: bool,
 }
 
 #[derive(Subcommand, Debug)]
 enum Commands {
-    /// Dashboard live a pantalla completa (default)
+    /// Fullscreen live dashboard (default)
     Live,
-    /// Snapshot en texto
+    /// Text snapshot
     Once {
-        /// Salida JSON en stdout
+        /// JSON output to stdout
         #[arg(long, default_value_t = false)]
         json: bool,
     },
-    /// Alias de once
+    /// Alias of once
     All,
-    /// Snapshot JSON (atajo)
+    /// JSON snapshot (shortcut)
     Json,
-    /// Uso CPU (texto)
+    /// CPU usage (text)
     Cpu,
-    /// Memoria (texto)
+    /// Memory usage (text)
     Mem,
-    /// Procesos (texto)
+    /// Processes (text)
     Procs,
-    /// Discos (texto)
+    /// Disks (text)
     Disks,
-    /// Red (texto)
+    /// Network (text)
     Net,
-    /// Sensores (texto)
+    /// Sensors (text)
     Sensors,
-    /// GPU (texto)
+    /// GPU usage (text)
     Gpu,
-    /// Muestra ruta y ejemplo de config
+    /// Show config path and sample file
     Config,
-    /// Live texto (logs)
+    /// Text watch mode (logs)
     Watch {
         #[arg(short = 'i', long, default_value_t = 1.0)]
         interval: f64,
@@ -99,6 +104,7 @@ fn main() {
         cli.interval,
         cli.top,
         cli.theme.as_deref(),
+        cli.lang.as_deref(),
         cli.profile.as_deref(),
         if cli.no_splash { Some(false) } else { None },
     );
@@ -110,6 +116,7 @@ fn main() {
                 iterations: cli.iterations,
                 top_n: settings.top,
                 theme: settings.theme,
+                lang: settings.lang,
                 splash: settings.splash && cli.iterations == 0,
                 profile_name: settings.profile.name().into(),
                 probe_gpu: true,
@@ -118,7 +125,7 @@ fn main() {
             };
             // Finite mode skips long splash for automation
             if let Err(e) = tui::run_live(opts) {
-                eprintln!("intistats: error en dashboard: {e}");
+                eprintln!("intistats: dashboard error: {e}");
                 std::process::exit(1);
             }
         }
@@ -127,44 +134,48 @@ fn main() {
                 print_json(settings.top);
             } else {
                 let (sys, disks, networks) = collect(true);
-                SystemReport::new(&sys, &disks, &networks).print_all(settings.top);
+                SystemReport::new(&sys, &disks, &networks, settings.lang).print_all(settings.top);
             }
         }
         Some(Commands::All) => {
             let (sys, disks, networks) = collect(true);
-            SystemReport::new(&sys, &disks, &networks).print_all(settings.top);
+            SystemReport::new(&sys, &disks, &networks, settings.lang).print_all(settings.top);
         }
         Some(Commands::Json) => print_json(settings.top),
         Some(Commands::Cpu) => {
             let (sys, disks, networks) = collect(false);
-            SystemReport::new(&sys, &disks, &networks).print_cpu();
+            SystemReport::new(&sys, &disks, &networks, settings.lang).print_cpu();
         }
         Some(Commands::Mem) => {
             let (sys, disks, networks) = collect(false);
-            SystemReport::new(&sys, &disks, &networks).print_mem();
+            SystemReport::new(&sys, &disks, &networks, settings.lang).print_mem();
         }
         Some(Commands::Procs) => {
             let (sys, disks, networks) = collect(true);
-            SystemReport::new(&sys, &disks, &networks).print_procs(settings.top);
+            SystemReport::new(&sys, &disks, &networks, settings.lang).print_procs(settings.top);
         }
         Some(Commands::Disks) => {
             let (sys, disks, networks) = collect(false);
-            SystemReport::new(&sys, &disks, &networks).print_disks();
+            SystemReport::new(&sys, &disks, &networks, settings.lang).print_disks();
         }
         Some(Commands::Net) => {
             let (sys, disks, networks) = collect(false);
-            SystemReport::new(&sys, &disks, &networks).print_net();
+            SystemReport::new(&sys, &disks, &networks, settings.lang).print_net();
         }
         Some(Commands::Sensors) => {
             let (sys, disks, networks) = collect(false);
-            SystemReport::new(&sys, &disks, &networks).print_sensors();
+            SystemReport::new(&sys, &disks, &networks, settings.lang).print_sensors();
         }
         Some(Commands::Gpu) => {
             let (sys, disks, networks) = collect(false);
-            SystemReport::new(&sys, &disks, &networks).print_gpu();
+            SystemReport::new(&sys, &disks, &networks, settings.lang).print_gpu();
         }
         Some(Commands::Config) => {
-            println!("Ruta de config: {}", config::config_path().display());
+            let config_label = match settings.lang {
+                i18n::Lang::Es => "Ruta de config",
+                i18n::Lang::En => "Config path",
+            };
+            println!("{}: {}", config_label, config::config_path().display());
             println!();
             print!("{}", config::example_toml());
         }
@@ -174,7 +185,7 @@ fn main() {
             no_sensors,
             no_gpu,
         }) => {
-            run_text_watch(settings.top, interval, iterations, !no_sensors, !no_gpu);
+            run_text_watch(settings.top, interval, iterations, !no_sensors, !no_gpu, settings.lang);
         }
     }
 }
@@ -204,7 +215,7 @@ fn collect(need_procs: bool) -> (System, Disks, Networks) {
     (sys, disks, networks)
 }
 
-fn run_text_watch(top: usize, interval_secs: f64, iterations: u64, sensors: bool, gpu: bool) {
+fn run_text_watch(top: usize, interval_secs: f64, iterations: u64, sensors: bool, gpu: bool, lang: i18n::Lang) {
     let interval = Duration::from_secs_f64(interval_secs.max(0.1));
     let finite = iterations > 0;
     let mut tick: u64 = 0;
@@ -214,7 +225,7 @@ fn run_text_watch(top: usize, interval_secs: f64, iterations: u64, sensors: bool
         println!("========== intistats watch tick {tick} ==========");
         println!();
         let (sys, disks, networks) = collect(true);
-        SystemReport::new(&sys, &disks, &networks).print_all_with_extras(top, sensors, gpu);
+        SystemReport::new(&sys, &disks, &networks, lang).print_all_with_extras(top, sensors, gpu);
 
         if finite && tick >= iterations {
             break;

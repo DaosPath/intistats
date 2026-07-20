@@ -224,24 +224,42 @@ pub fn process_collect_limit(top_n: usize) -> usize {
 }
 
 /// Texto de ayuda del dashboard (también para tests estructurales).
-pub fn help_text() -> &'static str {
-    "\
-INTISTATS — atajos\n\
-  q / Esc     salir\n\
-  Space       pausar / reanudar live\n\
-  p           ordenar por CPU\n\
-  m           ordenar por memoria\n\
-  n           ordenar por nombre\n\
-  /           filtrar procesos\n\
-  Enter       aplicar filtro (modo filtro)\n\
-  Esc         cancelar filtro / cerrar ayuda\n\
-  ↑ ↓         mover selección de proceso\n\
-  PgUp/PgDn   saltar selección\n\
-  k           matar proceso seleccionado (confirma y/n)\n\
-  t           ciclar tema (inti/matrix/ice/8bit/neon/ember/hc)\n\
-  ? / h       esta ayuda\n\
-  e           exportar snapshot JSON a stdout al salir (próximo once --json)\n\
-"
+/// Texto de ayuda del dashboard (también para tests estructurales).
+pub fn help_text(lang: crate::i18n::Lang) -> &'static str {
+    match lang {
+        crate::i18n::Lang::En => "\
+INTISTATS — SHORTCUTS\n\
+  q / Esc     Quit\n\
+  Space       Pause / resume live dashboard\n\
+  p           Sort processes by CPU\n\
+  m           Sort processes by Memory\n\
+  n           Sort processes by Name\n\
+  /           Filter processes\n\
+  Enter       Apply filter (in filter mode)\n\
+  Esc         Cancel filter / close help\n\
+  ↑ ↓         Navigate process selection\n\
+  PgUp/PgDn   Page up / page down selection\n\
+  k           Kill selected process (confirms y/n)\n\
+  t           Cycle theme (inti/matrix/ice/8bit/neon/ember/hc)\n\
+  ? / h       Toggle this help modal\n\
+",
+        crate::i18n::Lang::Es => "\
+INTISTATS — ATAJOS\n\
+  q / Esc     Salir\n\
+  Space       Pausar / reanudar live\n\
+  p           Ordenar por CPU\n\
+  m           Ordenar por memoria\n\
+  n           Ordenar por nombre\n\
+  /           Filtrar procesos\n\
+  Enter       Aplicar filtro (modo filtro)\n\
+  Esc         Cancelar filtro / cerrar ayuda\n\
+  ↑ ↓         Mover selección de proceso\n\
+  PgUp/PgDn   Saltar selección\n\
+  k           Matar proceso seleccionado (confirma y/n)\n\
+  t           Ciclar tema (inti/matrix/ice/8bit/neon/ember/hc)\n\
+  ? / h       Mostrar esta ayuda\n\
+",
+    }
 }
 
 #[cfg(test)]
@@ -328,9 +346,10 @@ mod tests {
         assert_eq!(ThemeId::from_str_cfg("matrix"), Some(ThemeId::Matrix));
         assert_eq!(ThemeId::from_str_cfg("8bit"), Some(ThemeId::EightBit));
         assert_eq!(ThemeId::from_str_cfg("neon"), Some(ThemeId::Neon));
-        assert!(help_text().contains("ordenar por CPU"));
-        assert!(help_text().contains("pausar"));
-        assert!(help_text().contains("8bit") || help_text().contains("tema"));
+        let h_en = help_text(crate::i18n::Lang::En);
+        let h_es = help_text(crate::i18n::Lang::Es);
+        assert!(h_en.contains("Sort processes"));
+        assert!(h_es.contains("Ordenar por CPU"));
     }
 
     #[test]
